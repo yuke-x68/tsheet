@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# .NET / tsheet
+bin/
+obj/
+*.xlsx
+spike-stdout.txt
+
+# 手元にだけ置く実データ。コミットしない。
+shared/
+
+# ビルド成果物。git には入れない (配布は tools/build-dist.sh で作る)。
+dist/

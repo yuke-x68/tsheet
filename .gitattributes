@@ -1,0 +1,5 @@
+# C7 table text files (docs/c7-table-text-format.md §2) and their layout sidecar
+# (docs/layout-format.md A2) both require UTF-8 / LF / no BOM -- normalize line endings on
+# checkout/checkin so a Windows clone with autocrlf on cannot silently turn these into CRLF.
+*.c7 text eol=lf
+*.c7layout text eol=lf

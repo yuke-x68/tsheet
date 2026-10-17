@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- netstandard2.1's SDK-default LangVersion is 8.0 (too old for records/init/required, all
+         used by this project); pin explicitly so both TargetFrameworks compile the same C#. -->
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tsheet.Formula\Tsheet.Formula.csproj" />
+  </ItemGroup>
+
+</Project>

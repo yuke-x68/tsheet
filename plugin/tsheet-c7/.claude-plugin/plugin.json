@@ -1,0 +1,16 @@
+{
+  "name": "tsheet-c7",
+  "description": "C7 表テキスト形式 (.c7) を読む・直す・Excel と往復させる・git でマージするためのスキル (tsheet-c7) 。形式の正本は docs/c7-table-text-format.md であり、本プラグインは仕様の全文を写さない —— 版が合っているかは `tsheet --version` が印字する c7 の版で確かめる。",
+  "version": "0.4.0",
+  "author": {
+    "name": "yuke"
+  },
+  "keywords": [
+    "tsheet",
+    "c7",
+    "table",
+    "tsv",
+    "xlsx",
+    "spreadsheet"
+  ]
+}

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- D28 item 2: WinExe means no console window is allocated, the whole point of a
+         separate GUI build instead of the CLI's own tsheet-win-x64.exe. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Tsheet.Gui</RootNamespace>
+    <AssemblyName>tsheetw</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tsheet.Gui.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- D28 item 4: the only way GuiApp reaches C7 business logic, Tsheet.Cli's own CliApp.Run,
+         not a second implementation. -->
+    <ProjectReference Include="..\Tsheet.Cli\Tsheet.Cli.csproj" />
+  </ItemGroup>
+
+</Project>
