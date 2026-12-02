@@ -80,25 +80,30 @@ internal static class ApiSurface
         }
     }
 
-    /// <summary>Loads the netstandard2.1 builds of Tsheet.Formula then Tsheet.Core (dependency
-    /// order) into one isolated <see cref="AssemblyLoadContext"/> and returns both assemblies.</summary>
-    public static (Assembly Formula, Assembly Core) LoadNetStandardAssemblies()
+    /// <summary>Loads the netstandard2.1 builds of Tsheet.Formula, Tsheet.Core, and Tsheet.Binding
+    /// (dependency order) into one isolated <see cref="AssemblyLoadContext"/> and returns all three
+    /// assemblies.</summary>
+    public static (Assembly Formula, Assembly Core, Assembly Binding) LoadNetStandardAssemblies()
     {
         var paths = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Tsheet.Formula"] = NetStandardDllPath("Tsheet.Formula"),
             ["Tsheet.Core"] = NetStandardDllPath("Tsheet.Core"),
+            ["Tsheet.Binding"] = NetStandardDllPath("Tsheet.Binding"),
         };
         var alc = new IsolatedLoadContext(paths);
         Assembly formula = alc.LoadFromAssemblyPath(paths["Tsheet.Formula"]);
         Assembly core = alc.LoadFromAssemblyPath(paths["Tsheet.Core"]);
-        return (formula, core);
+        Assembly binding = alc.LoadFromAssemblyPath(paths["Tsheet.Binding"]);
+        return (formula, core, binding);
     }
 
     /// <summary>The net10.0 builds, already loaded normally (this test project's own
     /// ProjectReferences) -- no isolation needed.</summary>
-    public static (Assembly Formula, Assembly Core) Net10Assemblies() =>
-        (typeof(Formula.FormulaFunctionAllowList).Assembly, typeof(Core.TsheetRow).Assembly);
+    public static (Assembly Formula, Assembly Core, Assembly Binding) Net10Assemblies() =>
+        (typeof(Formula.FormulaFunctionAllowList).Assembly,
+         typeof(Core.TsheetRow).Assembly,
+         typeof(Binding.TsheetBinder).Assembly);
 
     /// <summary>Renders every public type and public member of <paramref name="assemblies"/> as
     /// one comparable line each: assembly-qualification stripped (so the polyfill

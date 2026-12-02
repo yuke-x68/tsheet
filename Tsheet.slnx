@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Tsheet.Formula/Tsheet.Formula.csproj" />
     <Project Path="src/Tsheet.Core/Tsheet.Core.csproj" />
+    <Project Path="src/Tsheet.Binding/Tsheet.Binding.csproj" />
     <Project Path="src/Tsheet.Xlsx/Tsheet.Xlsx.csproj" />
     <Project Path="src/Tsheet.Cli/Tsheet.Cli.csproj" />
     <Project Path="src/Tsheet.Gui/Tsheet.Gui.csproj" />
@@ -9,6 +10,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Tsheet.Formula.Tests/Tsheet.Formula.Tests.csproj" />
     <Project Path="tests/Tsheet.Core.Tests/Tsheet.Core.Tests.csproj" />
+    <Project Path="tests/Tsheet.Binding.Tests/Tsheet.Binding.Tests.csproj" />
     <Project Path="tests/Tsheet.Xlsx.Tests/Tsheet.Xlsx.Tests.csproj" />
     <Project Path="tests/Tsheet.Cli.Tests/Tsheet.Cli.Tests.csproj" />
     <Project Path="tests/Tsheet.Cli.Tests.FakeEditor/Tsheet.Cli.Tests.FakeEditor.csproj" />

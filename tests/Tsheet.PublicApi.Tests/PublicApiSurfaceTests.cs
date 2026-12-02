@@ -28,10 +28,10 @@ public sealed class PublicApiSurfaceTests
     [Fact]
     public void PublicApi_NetStandardSurface_IsSubsetOfNet10()
     {
-        (Assembly net10Core, Assembly net10Formula, Assembly nsCore, Assembly nsFormula) = LoadAll();
+        (Assembly net10Core, Assembly net10Formula, Assembly net10Binding, Assembly nsCore, Assembly nsFormula, Assembly nsBinding) = LoadAll();
 
-        var net10 = new HashSet<string>(ApiSurface.Render(net10Formula, net10Core), StringComparer.Ordinal);
-        var netStandard = new HashSet<string>(ApiSurface.Render(nsFormula, nsCore), StringComparer.Ordinal);
+        var net10 = new HashSet<string>(ApiSurface.Render(net10Formula, net10Core, net10Binding), StringComparer.Ordinal);
+        var netStandard = new HashSet<string>(ApiSurface.Render(nsFormula, nsCore, nsBinding), StringComparer.Ordinal);
 
         List<string> onlyOnNetStandard = netStandard.Except(net10).OrderBy(s => s, StringComparer.Ordinal).ToList();
 
@@ -44,20 +44,32 @@ public sealed class PublicApiSurfaceTests
     [Fact]
     public void PublicApi_Net10OnlyMembers_AreExactlyTheDeclaredList()
     {
-        (Assembly net10Core, Assembly net10Formula, Assembly nsCore, Assembly nsFormula) = LoadAll();
+        (Assembly net10Core, Assembly net10Formula, Assembly net10Binding, Assembly nsCore, Assembly nsFormula, Assembly nsBinding) = LoadAll();
 
-        var net10 = new HashSet<string>(ApiSurface.Render(net10Formula, net10Core), StringComparer.Ordinal);
-        var netStandard = new HashSet<string>(ApiSurface.Render(nsFormula, nsCore), StringComparer.Ordinal);
+        var net10 = new HashSet<string>(ApiSurface.Render(net10Formula, net10Core, net10Binding), StringComparer.Ordinal);
+        var netStandard = new HashSet<string>(ApiSurface.Render(nsFormula, nsCore, nsBinding), StringComparer.Ordinal);
 
         List<string> net10Only = net10.Except(netStandard).OrderBy(s => s, StringComparer.Ordinal).ToList();
 
         Assert.Equal(ExpectedNet10OnlyMembers.OrderBy(s => s, StringComparer.Ordinal), net10Only);
     }
 
-    private static (Assembly Net10Core, Assembly Net10Formula, Assembly NsCore, Assembly NsFormula) LoadAll()
+    [Fact]
+    public void PublicApi_TsheetBinding_MatchesExactlyBetweenNetStandardAndNet10()
     {
-        (Assembly net10Formula, Assembly net10Core) = ApiSurface.Net10Assemblies();
-        (Assembly nsFormula, Assembly nsCore) = ApiSurface.LoadNetStandardAssemblies();
-        return (net10Core, net10Formula, nsCore, nsFormula);
+        (_, _, Assembly net10Binding, _, _, Assembly nsBinding) = LoadAll();
+
+        IReadOnlyList<string> net10 = ApiSurface.Render(net10Binding);
+        IReadOnlyList<string> netStandard = ApiSurface.Render(nsBinding);
+
+        Assert.NotEmpty(net10);
+        Assert.Equal(net10, netStandard);
+    }
+
+    private static (Assembly Net10Core, Assembly Net10Formula, Assembly Net10Binding, Assembly NsCore, Assembly NsFormula, Assembly NsBinding) LoadAll()
+    {
+        (Assembly net10Formula, Assembly net10Core, Assembly net10Binding) = ApiSurface.Net10Assemblies();
+        (Assembly nsFormula, Assembly nsCore, Assembly nsBinding) = ApiSurface.LoadNetStandardAssemblies();
+        return (net10Core, net10Formula, net10Binding, nsCore, nsFormula, nsBinding);
     }
 }

@@ -70,8 +70,9 @@ For Antigravity, unzip `tsheet-c7-plugin-<version>.zip` from the release into yo
 
 ### For Unity (optional)
 
-`tsheet-<version>-unity.zip` holds `Tsheet.Core.dll` and `Tsheet.Formula.dll` (netstandard2.1) for
-reading `.c7` from editor-side tooling. Its `README.txt` says what is and is not in them.
+`tsheet-<version>-unity.zip` holds `Tsheet.Core.dll`, `Tsheet.Formula.dll`, and `Tsheet.Binding.dll`
+(netstandard2.1) for reading `.c7` from editor-side tooling. Its `README.txt` says what is and is
+not in them.
 
 ---
 

@@ -13,7 +13,7 @@
 #   TSHEET_VERSION=0.2.0 ./tools/build-dist.sh   # a release build: `tsheet --version` says 0.2.0
 #                                                # (without it: 0.0.0-dev -- see Tsheet.Cli.csproj)
 #
-# Output: dist/tsheet-<rid>[.exe], dist/unity/{Tsheet.Core.dll,Tsheet.Formula.dll,README.txt}
+# Output: dist/tsheet-<rid>[.exe], dist/unity/{Tsheet.Core.dll,Tsheet.Formula.dll,Tsheet.Binding.dll,README.txt}
 # On win-x64, also: dist/tsheetw-win-x64.exe (task026, D28 item 2 -- the GUI build, WinExe, no
 # console window; win-x64 only, since MessageBoxW is a Windows API -- linux-x64's own output does
 # not grow), dist/register-c7.cmd, dist/unregister-c7.cmd.
@@ -48,19 +48,19 @@ for target in "${targets[@]}"; do
     # Tsheet.Formula already multi-target netstandard2.1 (see their .csproj files) precisely for
     # this -- Unity's Mono runtime can load a netstandard2.1 assembly directly, no .NET
     # host or single-file bundling involved, so this is a plain `dotnet build`, not `publish`.
-    # Building Tsheet.Core alone already pulls in Tsheet.Formula (its own ProjectReference) into
-    # the same output directory -- measured 2026-09-21, no separate build step needed for it.
+    # Building Tsheet.Binding alone pulls in Tsheet.Core and Tsheet.Formula (via ProjectReference)
+    # into the same output directory, so one netstandard2.1 build produces all three Unity DLLs.
     # ★ Tsheet.Xlsx (ClosedXML) is deliberately NOT built or copied here (task021 B2, R9): Unity
     # only ever reads the input columns its own importer already produces -- it has no need
     # for tsheet's own xlsx read/write path, and ClosedXML is not netstandard2.1-safe to assume
     # Unity can host anyway.
     out="$(mktemp -d)"
-    dotnet build src/Tsheet.Core/Tsheet.Core.csproj \
+    dotnet build src/Tsheet.Binding/Tsheet.Binding.csproj \
       -c Release -f netstandard2.1 -p:DebugType=none ${TSHEET_VERSION:+-p:Version=$TSHEET_VERSION} \
       -o "$out" --nologo -v q > /dev/null
 
     mkdir -p dist/unity
-    for dll in Tsheet.Core.dll Tsheet.Formula.dll; do
+    for dll in Tsheet.Core.dll Tsheet.Formula.dll Tsheet.Binding.dll; do
       test -f "$out/$dll" || { echo "unity build produced no $dll (looked in $out)" >&2; exit 1; }
       cp "$out/$dll" "dist/unity/$dll"
       printf '%s  %s\n' "$(du -h "dist/unity/$dll" | cut -f1)" "dist/unity/$dll"
@@ -70,39 +70,41 @@ for target in "${targets[@]}"; do
     # task021 B3: says outright what is and is not in here, and that Unity itself was never run
     # against this -- this environment has no Unity to test with, so this must not claim it does.
     cat > dist/unity/README.txt <<'EOF'
-tsheet for Unity (task021 / R9)
-================================
+tsheet for Unity
+================
 
 What this is
 -------------
-Tsheet.Core.dll and Tsheet.Formula.dll, built for netstandard2.1, so Unity's own .NET runtime
-(Mono, in the editor) can reference them directly -- drop both DLLs into a Unity project's Assets
-(e.g. Assets/Plugins/) the same way any other netstandard2.1 plugin DLL is added.
+Tsheet.Core.dll, Tsheet.Formula.dll, and Tsheet.Binding.dll, built for netstandard2.1, so Unity's
+own .NET runtime (Mono, in the editor) can reference them directly -- drop the DLLs into a Unity
+project's Assets (e.g. Assets/Plugins/) the same way any other netstandard2.1 plugin DLL is added.
 
-What is in these two DLLs
---------------------------
+What is in these three DLLs
+---------------------------
 Tsheet.Core: reading and writing C7 text (.c7 files) -- parsing, validation, and the in-memory
 document model.
 Tsheet.Formula: the C7 formula allow-list and expression parser Tsheet.Core depends on.
+Tsheet.Binding: attribute- and reflection-based schema validation and typed row binding over
+Tsheet.Core (optional if you only read TsheetRow directly).
 
 What is deliberately NOT in here
 ----------------------------------
-Tsheet.Xlsx (the ClosedXML-based xlsx generate/read-back path) is not included. Per the original
-request this dist target exists for: a Unity-side importer only ever reads the input columns
-its own tooling already produces -- it does not need tsheet's own spreadsheet round trip, so
-there is no xlsx (or ClosedXML) dependency to carry into a Unity project.
+Tsheet.Xlsx (the ClosedXML-based xlsx generate/read-back path) is not included. A Unity-side
+importer only ever reads the input columns its own tooling already produces -- it does not need
+tsheet's own spreadsheet round trip, so there is no xlsx (or ClosedXML) dependency to carry into
+a Unity project.
 
-★ Verified on real Unity (by a user project, 2026-09-21) -- editor only
------------------------------------------------------------------
-Measured on Unity 6000.3.21f1, Mono 6.13: TsheetReadResult.Read on a 170KB .c7 returned Ok in
-52ms, read 10 table sections, and reported the 4 grid sections it skipped by name. The only
-references the DLLs need are netstandard 2.1.0.0 and Tsheet.Formula.
+Verified on real Unity (editor only)
+------------------------------------
+Tsheet.Core.dll and Tsheet.Formula.dll were verified on Unity 6000.3.21f1 (Mono 6.13) against a
+170KB .c7 file. Tsheet.Binding.dll targets the same netstandard2.1 surface and references only
+Tsheet.Core and netstandard 2.1, and has not been separately exercised in a Unity editor host
+from this build environment.
 
-IL2CPP is deliberately out of scope (the requesting project's decision, 2026-09-21): these DLLs are for
-editor-side tooling and are not going into a game build, so there is no AOT target to verify.
-Nothing here was written to avoid AOT hazards (reflection, generic instantiation over value
-types) -- if these DLLs ever do need to go into a player build, that is an unmeasured question,
-not a settled one.
+IL2CPP is deliberately out of scope: these DLLs are for editor-side tooling and are not going into
+a game build, so there is no AOT target to verify. Nothing here was written to avoid AOT hazards
+(reflection, generic instantiation over value types) -- if these DLLs ever do need to go into a
+player build, that is an unmeasured question, not a settled one.
 EOF
     printf 'wrote dist/unity/README.txt\n'
     continue
