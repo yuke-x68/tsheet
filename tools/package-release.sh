@@ -7,7 +7,7 @@
 #   tsheet-<version>-win-x64.zip        CLI, tsheetw (no console window), register/unregister-c7.cmd
 #   tsheet-<version>-osx-arm64.tar.gz   CLI, tsheetw, register/unregister-c7-mac.sh (tar keeps the execute bits)
 #   tsheet-<version>-linux-x64.tar.gz   CLI
-#   tsheet-<version>-unity.zip          Tsheet.Core.dll, Tsheet.Formula.dll, README.txt
+#   tsheet-<version>-unity.zip          Tsheet.Core.dll, Tsheet.Formula.dll, Tsheet.Binding.dll, README.txt
 #   tsheet-c7-plugin-<version>.zip      the agent plugin: unzip into <project>/.agents/plugins/
 #                                       (the same shape tools/install-skill.sh places)
 #   SHA256SUMS.txt
@@ -22,7 +22,7 @@ dist="$here/dist"
 need() { for f in "$@"; do test -f "$dist/$f" || { echo "missing dist/$f -- run tools/build-dist.sh first" >&2; exit 1; }; done; }
 need tsheet-win-x64.exe tsheetw-win-x64.exe register-c7.cmd unregister-c7.cmd \
      tsheet-osx-arm64 tsheetw-osx-arm64 register-c7-mac.sh unregister-c7-mac.sh \
-     tsheet-linux-x64 unity/Tsheet.Core.dll unity/Tsheet.Formula.dll unity/README.txt
+     tsheet-linux-x64 unity/Tsheet.Core.dll unity/Tsheet.Formula.dll unity/Tsheet.Binding.dll unity/README.txt
 
 # A release must say its own version: a binary built without TSHEET_VERSION says 0.0.0-dev.
 said="$("$dist/tsheet-linux-x64" --version | sed -n 's/^ *version: *//p')"
@@ -64,7 +64,7 @@ PY
 pack zip "tsheet-$version-win-x64" tsheet-win-x64.exe tsheetw-win-x64.exe register-c7.cmd unregister-c7.cmd
 pack tar "tsheet-$version-osx-arm64" tsheet-osx-arm64 tsheetw-osx-arm64 register-c7-mac.sh unregister-c7-mac.sh
 pack tar "tsheet-$version-linux-x64" tsheet-linux-x64
-pack zip "tsheet-$version-unity" unity/Tsheet.Core.dll unity/Tsheet.Formula.dll unity/README.txt
+pack zip "tsheet-$version-unity" unity/Tsheet.Core.dll unity/Tsheet.Formula.dll unity/Tsheet.Binding.dll unity/README.txt
 
 # The plugin: the bundle tools/install-skill.sh places, zipped with its top level being the
 # .agents/plugins/ contents (so it unzips straight into that directory).
