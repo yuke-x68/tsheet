@@ -156,4 +156,88 @@ public sealed class FormulaEvaluatorBindingTests
         Assert.Equal("ratios[id=bad]", error.Location);
         Assert.Equal("ratio", error.ColumnName);
     }
+
+    private sealed class DateCheckRow
+    {
+        [TsheetColumn("id")]
+        public string Id { get; set; } = "";
+
+        [TsheetColumn("due")]
+        public DateTime Due { get; set; }
+    }
+
+    [Fact]
+    public void Evaluate_DateFormulaReturningTextOrOutOfRangeSerial_ReportsEvaluationError()
+    {
+        string c7 = Fixtures.F(
+            "---",
+            "c7: \"1.7\"",
+            "sheet: dates",
+            "mode: table",
+            "key: [id]",
+            "columns:",
+            "  id: { type: str }",
+            "  kind: { type: int }",
+            "  due: { type: date, formula: \"IF([@kind]=0,\\\"not-a-date\\\",IF([@kind]=1,9999999,DATE(2026,12,24)))\" }",
+            "---",
+            "id\tkind\tdue",
+            "text\t0\t",
+            "overflow\t1\t",
+            "valid\t2\t");
+
+        TsheetReadResult doc = TsheetReadResult.ReadText(c7);
+        Assert.True(doc.Ok, string.Join("\n", doc.Errors));
+
+        EvaluationResult eval = FormulaEvaluator.Evaluate(doc);
+        Assert.False(eval.Ok);
+        Assert.Equal(2, eval.Errors.Count);
+        Assert.Contains(eval.Errors, e => e.RowKey == "text" && e.Column == "due" && e.Kind == TsheetErrorKind.Evaluation);
+        Assert.Contains(eval.Errors, e => e.RowKey == "overflow" && e.Column == "due" && e.Kind == TsheetErrorKind.Evaluation);
+
+        EvaluatedSheet ev = Assert.Single(eval.Sheets);
+        var values = new TsheetFormulaValues(ev.Name, ev.Rows.Select(r => (r.Ordinal, r.FormulaValues)));
+        TsheetSheet sheet = Assert.Single(doc.Sheets);
+
+        TsheetBindResult<DateCheckRow> result = TsheetBinder.BindWithFormulas<DateCheckRow>(sheet, values);
+        Assert.False(result.Ok);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Contains(result.Errors, e => e.Location == "dates[id=text]" && e.ColumnName == "due");
+        Assert.Contains(result.Errors, e => e.Location == "dates[id=overflow]" && e.ColumnName == "due");
+    }
+
+    [Fact]
+    public void Evaluate_IntAndFixedFormulaReturningNonNumberOrOverflow_ReportsEvaluationError()
+    {
+        string c7 = Fixtures.F(
+            "---",
+            "c7: \"1.7\"",
+            "sheet: nums",
+            "mode: table",
+            "key: [id]",
+            "columns:",
+            "  id: { type: str }",
+            "  kind: { type: int }",
+            "  n_int: { type: int, formula: \"IF([@kind]=0,\\\"oops\\\",IF([@kind]=1,1e25,42))\" }",
+            "  n_fixed: { type: fixed(2), formula: \"IF([@kind]=0,\\\"oops\\\",IF([@kind]=1,1e30,1.5))\" }",
+            "---",
+            "id\tkind\tn_int\tn_fixed",
+            "text\t0\t\t",
+            "overflow\t1\t\t",
+            "valid\t2\t\t");
+
+        TsheetReadResult doc = TsheetReadResult.ReadText(c7);
+        Assert.True(doc.Ok, string.Join("\n", doc.Errors));
+
+        EvaluationResult eval = FormulaEvaluator.Evaluate(doc);
+        Assert.False(eval.Ok);
+        Assert.Equal(4, eval.Errors.Count);
+        Assert.Contains(eval.Errors, e => e.RowKey == "text" && e.Column == "n_int" && e.Kind == TsheetErrorKind.Evaluation);
+        Assert.Contains(eval.Errors, e => e.RowKey == "text" && e.Column == "n_fixed" && e.Kind == TsheetErrorKind.Evaluation);
+        Assert.Contains(eval.Errors, e => e.RowKey == "overflow" && e.Column == "n_int" && e.Kind == TsheetErrorKind.Evaluation);
+        Assert.Contains(eval.Errors, e => e.RowKey == "overflow" && e.Column == "n_fixed" && e.Kind == TsheetErrorKind.Evaluation);
+
+        EvaluatedSheet ev = Assert.Single(eval.Sheets);
+        Assert.Equal("42", ev.Rows[2].FormulaValues["n_int"]);
+        Assert.Equal("1.50", ev.Rows[2].FormulaValues["n_fixed"]);
+    }
 }

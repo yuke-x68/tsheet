@@ -300,7 +300,19 @@ public static class XlsxGenerator
                 int maxLen = 0;
                 foreach (IXLCell cell in column.CellsUsed())
                 {
-                    maxLen = Math.Max(maxLen, cell.GetFormattedString().Length);
+                    string text;
+                    try
+                    {
+                        text = cell.GetFormattedString();
+                    }
+                    catch (Exception)
+                    {
+                        // ExcelNumberFormat throws ArgumentOutOfRangeException when formatting an
+                        // out-of-range numeric serial value as a date; fall back to raw text so
+                        // column sizing never aborts generation or formula evaluation.
+                        text = cell.Value.ToString();
+                    }
+                    maxLen = Math.Max(maxLen, text.Length);
                 }
                 column.Width = Math.Clamp(maxLen + 2, 8, 60);
             }

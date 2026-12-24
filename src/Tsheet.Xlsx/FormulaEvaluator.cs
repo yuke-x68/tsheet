@@ -74,19 +74,14 @@ public static class FormulaEvaluator
                         continue;
                     }
 
-                    if (col.Type.Kind == ColumnTypeKind.Date)
+                    if (!TryFormatValue(cell, col.Type, out string formatted, out string? formatError))
                     {
-                        if (!TryFormatDateValue(cell, out string formattedDate))
-                        {
-                            errors.Add(new TsheetError(sheet.Name, null, rowKeyDisplay, col.Name, TsheetErrorKind.Evaluation,
-                                $"Formula cell does not evaluate to a valid date ({cell.Value.Type}: {cell.Value})."));
-                            continue;
-                        }
-                        values[col.Name] = formattedDate;
+                        errors.Add(new TsheetError(sheet.Name, null, rowKeyDisplay, col.Name, TsheetErrorKind.Evaluation,
+                            formatError ?? $"Formula cell does not evaluate to a valid {col.Type.ToSpec()} ({cell.Value.Type}: {cell.Value})."));
                         continue;
                     }
 
-                    values[col.Name] = FormatValue(cell, col.Type);
+                    values[col.Name] = formatted;
                 }
 
                 rows.Add(new EvaluatedRow(row.Ordinal, rowKeyDisplay, values));
@@ -99,48 +94,98 @@ public static class FormulaEvaluator
         return new EvaluationResult(errors, sheets);
     }
 
-    private static bool TryFormatDateValue(IXLCell cell, out string formatted)
+    private static bool TryFormatValue(IXLCell cell, ColumnType type, out string formatted, out string? errorMessage)
     {
         XLCellValue value = cell.Value;
-        if (value.IsDateTime)
+        switch (type.Kind)
         {
-            formatted = DateOnly.FromDateTime(value.GetDateTime()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            return true;
-        }
+            case ColumnTypeKind.Str:
+            case ColumnTypeKind.Enum:
+                formatted = value.IsText ? value.GetText() : cell.GetString();
+                errorMessage = null;
+                return true;
 
-        // ClosedXML's RecalculateAllFormulas returns Excel serial numbers (XLDataType.Number)
-        // for date formulas such as DATE(...) and DATEVALUE(...), even when the cell carries a
-        // date display format.
-        if (value.IsNumber)
-        {
-            double serial = value.GetNumber();
-            if (!double.IsNaN(serial) && !double.IsInfinity(serial))
-            {
-                try
+            case ColumnTypeKind.Int:
+                if (value.IsNumber)
                 {
-                    formatted = DateOnly.FromDateTime(DateTime.FromOADate(serial)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    double num = value.GetNumber();
+                    if (!double.IsNaN(num) && !double.IsInfinity(num))
+                    {
+                        try
+                        {
+                            formatted = checked((long)Math.Round(num, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
+                            errorMessage = null;
+                            return true;
+                        }
+                        catch (OverflowException)
+                        {
+                            // Fall through to report as an evaluation error.
+                        }
+                    }
+                }
+                formatted = string.Empty;
+                errorMessage = $"Formula cell does not evaluate to a valid int ({value.Type}: {value}).";
+                return false;
+
+            case ColumnTypeKind.Fixed:
+                if (value.IsNumber)
+                {
+                    double num = value.GetNumber();
+                    if (!double.IsNaN(num) && !double.IsInfinity(num))
+                    {
+                        try
+                        {
+                            formatted = FixedPointRounding.Format(num, type.FixedDigits);
+                            errorMessage = null;
+                            return true;
+                        }
+                        catch (OverflowException)
+                        {
+                            // Fall through to report as an evaluation error.
+                        }
+                    }
+                }
+                formatted = string.Empty;
+                errorMessage = $"Formula cell does not evaluate to a valid {type.ToSpec()} ({value.Type}: {value}).";
+                return false;
+
+            case ColumnTypeKind.Date:
+                if (value.IsDateTime)
+                {
+                    formatted = DateOnly.FromDateTime(value.GetDateTime()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    errorMessage = null;
                     return true;
                 }
-                catch (ArgumentException)
+
+                // ClosedXML's RecalculateAllFormulas returns Excel serial numbers (XLDataType.Number)
+                // for date formulas such as DATE(...) and DATEVALUE(...), even when the cell carries a
+                // date display format.
+                if (value.IsNumber)
                 {
-                    // Out of DateTime.FromOADate range; report as an evaluation error.
+                    double serial = value.GetNumber();
+                    if (!double.IsNaN(serial) && !double.IsInfinity(serial))
+                    {
+                        try
+                        {
+                            formatted = DateOnly.FromDateTime(DateTime.FromOADate(serial)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            errorMessage = null;
+                            return true;
+                        }
+                        catch (ArgumentException)
+                        {
+                            // Out of DateTime.FromOADate range; report as an evaluation error.
+                        }
+                    }
                 }
-            }
+
+                formatted = string.Empty;
+                errorMessage = $"Formula cell does not evaluate to a valid date ({value.Type}: {value}).";
+                return false;
+
+            default:
+                throw new InvalidOperationException($"Unknown column type kind {type.Kind}.");
         }
-
-        formatted = string.Empty;
-        return false;
     }
-
-    private static string FormatValue(IXLCell cell, ColumnType type) => type.Kind switch
-    {
-        ColumnTypeKind.Str => cell.Value.IsText ? cell.Value.GetText() : cell.GetString(),
-        ColumnTypeKind.Int => ((long)Math.Round(cell.Value.GetNumber(), MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture),
-        ColumnTypeKind.Fixed => FixedPointRounding.Format(cell.Value.GetNumber(), type.FixedDigits),
-        ColumnTypeKind.Date => DateOnly.FromDateTime(cell.GetDateTime()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        ColumnTypeKind.Enum => cell.Value.IsText ? cell.Value.GetText() : cell.GetString(),
-        _ => throw new InvalidOperationException($"Unknown column type kind {type.Kind}."),
-    };
 
     private static string FormatRowKeyDisplay(TsheetSheet sheet, TsheetRow row) =>
         string.Join(",", sheet.Key.Select(k => row.IsMissing(k) ? "\\N" : KeyValueText(row, sheet.Columns.First(c => c.Name == k))));
