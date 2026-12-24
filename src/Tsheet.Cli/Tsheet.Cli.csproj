@@ -8,9 +8,7 @@
     <RootNamespace>Tsheet.Cli</RootNamespace>
     <AssemblyName>tsheet</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- A build that was not made from a release tag says so (tools/build-dist.sh passes
-         -p:Version from TSHEET_VERSION for a release). -->
-    <Version>0.0.0-dev</Version>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

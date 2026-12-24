@@ -19,7 +19,7 @@ public sealed class VersionCommandTests
         // it must always be present.
         Assert.Matches(@"(?m)^  commit: (unknown|[0-9a-f]{7,40})$", stdout.ReplaceLineEndings("\n"));
         // Not built from a release tag here, so the version must say so.
-        Assert.Contains("\n  version: 0.0.0-dev\n", stdout.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("\n  version: 0.1.0-dev\n", stdout.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 
     [Fact]

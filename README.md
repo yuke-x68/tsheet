@@ -74,6 +74,37 @@ For Antigravity, unzip `tsheet-c7-plugin-<version>.zip` from the release into yo
 (netstandard2.1) for reading `.c7` from editor-side tooling. Its `README.txt` says what is and is
 not in them.
 
+### For .NET projects (optional)
+
+Each release attaches four NuGet packages (also listed in `SHA256SUMS.txt`):
+`Tsheet.Formula.<version>.nupkg`, `Tsheet.Core.<version>.nupkg`,
+`Tsheet.Binding.<version>.nupkg`, and `Tsheet.Xlsx.<version>.nupkg`.
+`Formula`, `Core`, and `Binding` target `net10.0` and `netstandard2.1` and have no spreadsheet
+dependency. `Xlsx` targets `net10.0` and declares its `ClosedXML` dependency so `dotnet restore`
+resolves it transitively.
+
+Download the `.nupkg` files into a folder (for example `packages/`) and point a `nuget.config` at
+that folder:
+
+```sh
+gh release download v<version> -R yuke-x68/tsheet -p '*.nupkg' -D packages
+```
+
+```xml
+<!-- nuget.config -->
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="tsheet-local" value="packages" />
+  </packageSources>
+</configuration>
+```
+
+The `nuget.org` entry lets `Tsheet.Xlsx` restore its `ClosedXML` dependency even when passing
+`--configfile nuget.config`. Then add the package reference you need (for example `Tsheet.Binding`
+or `Tsheet.Xlsx`) at `<version>`, and run `dotnet restore`. Keep `packages/` separate from the
+repository's own `dist/nuget` build output if you build from source.
+
 ---
 
 ## Start a new table
@@ -321,11 +352,12 @@ Requires the .NET 10 SDK.
 
 ```
 dotnet test Tsheet.slnx
-./tools/build-dist.sh          # writes dist/tsheet-win-x64.exe, dist/tsheet-linux-x64 and dist/tsheet-osx-arm64
+./tools/build-dist.sh          # writes CLI/GUI binaries in dist/, dist/unity, and dist/nuget
 ./tools/build-dist.sh win-x64  # just one
+./tools/build-dist.sh nuget    # just the NuGet packages (and verifies them)
 ```
 
-A build made this way reports `version: 0.0.0-dev`. Releases are built by
+A build made this way reports `version: 0.1.0-dev`. Releases are built by
 `.github/workflows/release.yml` from a `v<version>` tag, and report that version.
 
 ---
