@@ -344,6 +344,24 @@ not silently hand back a value or a default). The evaluator lives in `Tsheet.Xls
 values. Every error in the file is collected before the read fails, so one run tells you
 everything that is wrong.
 
+To bind formula columns alongside data columns with `TsheetBinder` (`Tsheet.Binding`), evaluate
+the document with `FormulaEvaluator.Evaluate` (`Tsheet.Xlsx`) and pass the evaluated text values
+through `TsheetFormulaValues`:
+
+```csharp
+EvaluationResult eval = FormulaEvaluator.Evaluate(result);
+if (!eval.Ok) { foreach (TsheetError e in eval.Errors) Console.Error.WriteLine(e); return 1; }
+
+EvaluatedSheet evaluated = eval.Sheets.Single(s => s.Name == "enemies");
+var formulaValues = new TsheetFormulaValues(
+    evaluated.Name,
+    evaluated.Rows.Select(r => (r.Ordinal, r.FormulaValues)));
+TsheetBindResult<EnemyRow> bound = TsheetBinder.BindWithFormulas<EnemyRow>(enemies, formulaValues);
+```
+
+This keeps `Tsheet.Binding` free of any spreadsheet dependency while reusing the same
+`[TsheetColumn]` / `[TsheetColumnSeries]` attributes, schema validation, and converters.
+
 ---
 
 ## Building

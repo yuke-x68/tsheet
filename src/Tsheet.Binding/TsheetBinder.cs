@@ -18,10 +18,39 @@ public static class TsheetBinder
         ArgumentGuard.ThrowIfNull(sheet, nameof(sheet));
         ArgumentGuard.ThrowIfNull(options, nameof(options));
 
+        return ValidateSchemaCore<TRow>(sheet, options, formulaValues: null);
+    }
+
+    public static IReadOnlyList<TsheetBindError> ValidateSchemaWithFormulas<TRow>(TsheetSheet sheet, TsheetFormulaValues formulaValues)
+    {
+        return ValidateSchemaWithFormulas<TRow>(sheet, formulaValues, TsheetBindOptions.Default);
+    }
+
+    public static IReadOnlyList<TsheetBindError> ValidateSchemaWithFormulas<TRow>(
+        TsheetSheet sheet,
+        TsheetFormulaValues formulaValues,
+        TsheetBindOptions options)
+    {
+        ArgumentGuard.ThrowIfNull(sheet, nameof(sheet));
+        ArgumentGuard.ThrowIfNull(formulaValues, nameof(formulaValues));
+        ArgumentGuard.ThrowIfNull(options, nameof(options));
+
+        return ValidateSchemaCore<TRow>(sheet, options, formulaValues);
+    }
+
+    private static IReadOnlyList<TsheetBindError> ValidateSchemaCore<TRow>(
+        TsheetSheet sheet,
+        TsheetBindOptions options,
+        TsheetFormulaValues? formulaValues)
+    {
         RowTypeSchema schema = RowTypeSchema.For(typeof(TRow));
         Dictionary<string, TsheetColumn> columnsByName = BuildColumnMap(sheet);
         List<TsheetBindError> errors = new();
-        ValidateAndPlan(sheet, schema, columnsByName, options, errors, out _);
+        ValidateAndPlan(sheet, schema, columnsByName, options, allowFormulaColumns: formulaValues is not null, errors, out _);
+        if (formulaValues is not null)
+        {
+            ValidateFormulaValuesMetadata(sheet, formulaValues, columnsByName, errors);
+        }
         return errors;
     }
 
@@ -37,11 +66,43 @@ public static class TsheetBinder
         ArgumentGuard.ThrowIfNull(sheet, nameof(sheet));
         ArgumentGuard.ThrowIfNull(options, nameof(options));
 
+        return BindCore<TRow>(sheet, options, formulaValues: null);
+    }
+
+    public static TsheetBindResult<TRow> BindWithFormulas<TRow>(TsheetSheet sheet, TsheetFormulaValues formulaValues)
+        where TRow : new()
+    {
+        return BindWithFormulas<TRow>(sheet, formulaValues, TsheetBindOptions.Default);
+    }
+
+    public static TsheetBindResult<TRow> BindWithFormulas<TRow>(
+        TsheetSheet sheet,
+        TsheetFormulaValues formulaValues,
+        TsheetBindOptions options)
+        where TRow : new()
+    {
+        ArgumentGuard.ThrowIfNull(sheet, nameof(sheet));
+        ArgumentGuard.ThrowIfNull(formulaValues, nameof(formulaValues));
+        ArgumentGuard.ThrowIfNull(options, nameof(options));
+
+        return BindCore<TRow>(sheet, options, formulaValues);
+    }
+
+    private static TsheetBindResult<TRow> BindCore<TRow>(
+        TsheetSheet sheet,
+        TsheetBindOptions options,
+        TsheetFormulaValues? formulaValues)
+        where TRow : new()
+    {
         RowTypeSchema schema = RowTypeSchema.For(typeof(TRow));
         Dictionary<string, TsheetColumn> columnsByName = BuildColumnMap(sheet);
         var errors = new List<TsheetBindError>();
 
-        ValidateAndPlan(sheet, schema, columnsByName, options, errors, out List<MemberBindPlan> plans);
+        ValidateAndPlan(sheet, schema, columnsByName, options, allowFormulaColumns: formulaValues is not null, errors, out List<MemberBindPlan> plans);
+        if (formulaValues is not null)
+        {
+            ValidateFormulaValuesMetadata(sheet, formulaValues, columnsByName, errors);
+        }
         if (errors.Count > 0)
         {
             return TsheetBindResult<TRow>.Failure(errors);
@@ -60,7 +121,7 @@ public static class TsheetBinder
                 if (!plan.Member.IsSeries)
                 {
                     TsheetColumn col = plan.Columns[0];
-                    if (TryBindCell(row, col, plan, out object? value, out string errorMessage))
+                    if (TryBindCell(row, col, plan, formulaValues, out object? value, out string errorMessage))
                     {
                         plan.Member.Setter(instance, value);
                     }
@@ -78,7 +139,7 @@ public static class TsheetBinder
                     for (int i = 0; i < plan.Columns.Length; i++)
                     {
                         TsheetColumn col = plan.Columns[i];
-                        if (TryBindCell(row, col, plan, out object? elementValue, out string errorMessage))
+                        if (TryBindCell(row, col, plan, formulaValues, out object? elementValue, out string errorMessage))
                         {
                             array.SetValue(elementValue, i);
                         }
@@ -133,6 +194,7 @@ public static class TsheetBinder
         RowTypeSchema schema,
         Dictionary<string, TsheetColumn> columnsByName,
         TsheetBindOptions options,
+        bool allowFormulaColumns,
         List<TsheetBindError> errors,
         out List<MemberBindPlan> plans)
     {
@@ -187,13 +249,13 @@ public static class TsheetBinder
                     continue;
                 }
 
-                if (column.IsFormula)
+                if (column.IsFormula && !allowFormulaColumns)
                 {
                     allColumnsValid = false;
                     errors.Add(new TsheetBindError(
                         sheet.Name,
                         colName,
-                        $"Column '{colName}' is a formula column and cannot be bound directly."));
+                        $"Column '{colName}' is a formula column and cannot be bound directly. Pass evaluated formula values via BindWithFormulas / ValidateSchemaWithFormulas."));
                     continue;
                 }
 
@@ -280,13 +342,92 @@ public static class TsheetBinder
         return false;
     }
 
+    private static void ValidateFormulaValuesMetadata(
+        TsheetSheet sheet,
+        TsheetFormulaValues formulaValues,
+        Dictionary<string, TsheetColumn> columnsByName,
+        List<TsheetBindError> errors)
+    {
+        if (!string.Equals(formulaValues.SheetName, sheet.Name, StringComparison.Ordinal))
+        {
+            errors.Add(new TsheetBindError(
+                sheet.Name,
+                string.Empty,
+                $"Formula values belong to sheet '{formulaValues.SheetName}', which does not match target sheet '{sheet.Name}'."));
+            return;
+        }
+
+        var sheetOrdinals = new HashSet<int>();
+        foreach (TsheetRow row in sheet.Rows)
+        {
+            sheetOrdinals.Add(row.Ordinal);
+        }
+
+        var reportedUnknownColumns = new HashSet<string>(StringComparer.Ordinal);
+        var reportedNonFormulaColumns = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (KeyValuePair<int, IReadOnlyDictionary<string, string>> entry in formulaValues.Rows)
+        {
+            int ordinal = entry.Key;
+            if (!sheetOrdinals.Contains(ordinal))
+            {
+                errors.Add(new TsheetBindError(
+                    $"{sheet.Name}[row={ordinal}]",
+                    string.Empty,
+                    $"Formula values contain row ordinal {ordinal}, which does not exist in sheet '{sheet.Name}'."));
+            }
+
+            foreach (string colName in entry.Value.Keys)
+            {
+                if (!columnsByName.TryGetValue(colName, out TsheetColumn? column))
+                {
+                    if (reportedUnknownColumns.Add(colName))
+                    {
+                        errors.Add(new TsheetBindError(
+                            sheet.Name,
+                            colName,
+                            $"Formula values contain column '{colName}', which does not exist in sheet '{sheet.Name}'."));
+                    }
+                    continue;
+                }
+
+                if (!column.IsFormula && reportedNonFormulaColumns.Add(colName))
+                {
+                    errors.Add(new TsheetBindError(
+                        sheet.Name,
+                        colName,
+                        $"Formula values contain column '{colName}', which is not a formula column in sheet '{sheet.Name}'."));
+                }
+            }
+        }
+    }
+
     private static bool TryBindCell(
         TsheetRow row,
         TsheetColumn column,
         MemberBindPlan plan,
+        TsheetFormulaValues? formulaValues,
         out object? value,
         out string errorMessage)
     {
+        if (column.IsFormula)
+        {
+            if (formulaValues is null || !formulaValues.TryGetValue(row.Ordinal, column.Name, out string rawFormulaValue))
+            {
+                value = null;
+                errorMessage = $"Evaluated value for formula column '{column.Name}' is missing (check formula evaluation errors).";
+                return false;
+            }
+
+            if (!TryReadFormulaCell(rawFormulaValue, column, out TsheetCellValue formulaCell, out errorMessage))
+            {
+                value = null;
+                return false;
+            }
+
+            return ConvertCell(in formulaCell, plan, out value, out errorMessage);
+        }
+
         bool isMissing = row.IsMissing(column.Name);
         if (isMissing)
         {
@@ -326,7 +467,15 @@ public static class TsheetBinder
         }
 
         TsheetCellValue cell = ReadCell(row, column);
+        return ConvertCell(in cell, plan, out value, out errorMessage);
+    }
 
+    private static bool ConvertCell(
+        in TsheetCellValue cell,
+        MemberBindPlan plan,
+        out object? value,
+        out string errorMessage)
+    {
         if (plan.CustomConverter is not null)
         {
             if (plan.CustomConverter.TryConvert(in cell, plan.Member.AllowStringParse, out value, out errorMessage))
@@ -348,6 +497,124 @@ public static class TsheetBinder
             plan.Member.EnumMatch,
             out value,
             out errorMessage);
+    }
+
+    private static bool TryReadFormulaCell(
+        string rawText,
+        TsheetColumn column,
+        out TsheetCellValue cell,
+        out string errorMessage)
+    {
+        ColumnTypeKind kind = column.Type.Kind;
+        switch (kind)
+        {
+            case ColumnTypeKind.Int:
+            {
+                if (!long.TryParse(rawText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long v))
+                {
+                    cell = default;
+                    errorMessage = $"Evaluated formula value '{rawText}' is not a valid int.";
+                    return false;
+                }
+                cell = new TsheetCellValue(
+                    kind,
+                    isMissing: false,
+                    intValue: v,
+                    fixedValue: 0m,
+                    stringValue: string.Empty,
+                    dateValue: default,
+                    rawText: v.ToString(CultureInfo.InvariantCulture));
+                errorMessage = string.Empty;
+                return true;
+            }
+            case ColumnTypeKind.Fixed:
+            {
+                if (!double.TryParse(rawText, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
+                    || double.IsNaN(d)
+                    || double.IsInfinity(d))
+                {
+                    cell = default;
+                    errorMessage = $"Evaluated formula value '{rawText}' is not a valid {column.Type.ToSpec()}.";
+                    return false;
+                }
+                decimal v;
+                try
+                {
+                    v = FixedPointRounding.RoundAwayFromZero(d, column.Type.FixedDigits);
+                }
+                catch (OverflowException)
+                {
+                    cell = default;
+                    errorMessage = $"Evaluated formula value '{rawText}' overflows decimal for {column.Type.ToSpec()}.";
+                    return false;
+                }
+                string raw = v.ToString("F" + column.Type.FixedDigits, CultureInfo.InvariantCulture);
+                cell = new TsheetCellValue(
+                    kind,
+                    isMissing: false,
+                    intValue: 0,
+                    fixedValue: v,
+                    stringValue: string.Empty,
+                    dateValue: default,
+                    rawText: raw);
+                errorMessage = string.Empty;
+                return true;
+            }
+            case ColumnTypeKind.Str:
+            {
+                cell = new TsheetCellValue(
+                    kind,
+                    isMissing: false,
+                    intValue: 0,
+                    fixedValue: 0m,
+                    stringValue: rawText,
+                    dateValue: default,
+                    rawText: rawText);
+                errorMessage = string.Empty;
+                return true;
+            }
+            case ColumnTypeKind.Enum:
+            {
+                string trimmed = rawText.Trim();
+                if (!column.Type.EnumValues.Contains(trimmed, StringComparer.Ordinal))
+                {
+                    cell = default;
+                    errorMessage = $"Evaluated formula value '{rawText}' is not a declared value of {column.Type.ToSpec()}.";
+                    return false;
+                }
+                cell = new TsheetCellValue(
+                    kind,
+                    isMissing: false,
+                    intValue: 0,
+                    fixedValue: 0m,
+                    stringValue: trimmed,
+                    dateValue: default,
+                    rawText: trimmed);
+                errorMessage = string.Empty;
+                return true;
+            }
+            case ColumnTypeKind.Date:
+            {
+                if (!DateTime.TryParseExact(rawText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime v))
+                {
+                    cell = default;
+                    errorMessage = $"Evaluated formula value '{rawText}' is not a valid date (expected yyyy-MM-dd).";
+                    return false;
+                }
+                cell = new TsheetCellValue(
+                    kind,
+                    isMissing: false,
+                    intValue: 0,
+                    fixedValue: 0m,
+                    stringValue: string.Empty,
+                    dateValue: v,
+                    rawText: v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                errorMessage = string.Empty;
+                return true;
+            }
+            default:
+                throw new InvalidOperationException($"Unsupported ColumnTypeKind '{kind}'.");
+        }
     }
 
     private static bool ValidateConvertedValue(MemberBindPlan plan, object? value, out string errorMessage)

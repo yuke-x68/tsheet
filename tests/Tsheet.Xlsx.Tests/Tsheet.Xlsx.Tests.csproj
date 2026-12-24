@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Tsheet.Binding\Tsheet.Binding.csproj" />
     <ProjectReference Include="..\..\src\Tsheet.Core\Tsheet.Core.csproj" />
     <ProjectReference Include="..\..\src\Tsheet.Formula\Tsheet.Formula.csproj" />
     <ProjectReference Include="..\..\src\Tsheet.Xlsx\Tsheet.Xlsx.csproj" />
