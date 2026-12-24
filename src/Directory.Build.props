@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- A build that was not made from a release tag says so (tools/build-dist.sh passes
-         -p:Version from TSHEET_VERSION for a release). Tsheet.Cli pins its own 0.0.0-dev. -->
+         -p:Version from TSHEET_VERSION for a release). -->
     <Version>0.1.0-dev</Version>
     <Authors>Yusuke Hiromatsu</Authors>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

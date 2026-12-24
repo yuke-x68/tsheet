@@ -29,7 +29,7 @@ need tsheet-win-x64.exe tsheetw-win-x64.exe register-c7.cmd unregister-c7.cmd \
 
 python3 "$here/tools/check-nupkg.py" "$dist/nuget" --version "$version"
 
-# A release must say its own version: a binary built without TSHEET_VERSION says 0.0.0-dev.
+# A release must say its own version: a binary built without TSHEET_VERSION says 0.1.0-dev.
 said="$("$dist/tsheet-linux-x64" --version | sed -n 's/^ *version: *//p')"
 if [ "$said" != "$version" ]; then
   echo "dist/tsheet-linux-x64 says version '$said', not '$version' -- rebuild with TSHEET_VERSION=$version" >&2

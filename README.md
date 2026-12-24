@@ -352,14 +352,13 @@ Requires the .NET 10 SDK.
 
 ```
 dotnet test Tsheet.slnx
-./tools/build-dist.sh          # writes CLI archives, dist/unity, and dist/nuget
+./tools/build-dist.sh          # writes CLI/GUI binaries in dist/, dist/unity, and dist/nuget
 ./tools/build-dist.sh win-x64  # just one
 ./tools/build-dist.sh nuget    # just the NuGet packages (and verifies them)
 ```
 
-A build made this way reports `version: 0.0.0-dev` for the CLI and `0.1.0-dev` for the NuGet
-libraries. Releases are built by `.github/workflows/release.yml` from a `v<version>` tag, and
-report that version.
+A build made this way reports `version: 0.1.0-dev`. Releases are built by
+`.github/workflows/release.yml` from a `v<version>` tag, and report that version.
 
 ---
 

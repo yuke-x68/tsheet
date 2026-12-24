@@ -182,6 +182,13 @@ def main() -> None:
                     groups[tfm] = dep_map
 
             expected_deps = spec["internal_deps"] | spec["external_deps"]
+            extra_groups = sorted(set(groups) - spec["tfms"])
+            for tfm in extra_groups:
+                errors.append(
+                    f"{pkg_id}: unexpected dependency group for TFM {tfm!r} "
+                    f"(expected TFMs: {sorted(spec['tfms'])})"
+                )
+
             if expected_deps:
                 for tfm in sorted(spec["tfms"]):
                     if tfm not in groups:
@@ -207,15 +214,23 @@ def main() -> None:
                                 f"{pkg_id} ({tfm}): missing external dependency {ext_dep!r}"
                             )
 
-            # Negative check: core/formula/binding must not depend on ClosedXML
-            if pkg_id != "Tsheet.Xlsx":
-                for tfm, dep_map in sorted(groups.items()):
-                    for dep_id in dep_map:
-                        for forbidden in FORBIDDEN_ON_CORE_PACKAGES:
-                            if dep_id.lower() == forbidden.lower():
-                                errors.append(
-                                    f"{pkg_id} ({tfm}): forbidden dependency {dep_id!r} present"
-                                )
+            # Exact dependency set check: reject any unexpected dependency on every group
+            # (including packages whose expected_deps is empty, such as Tsheet.Formula).
+            for tfm, dep_map in sorted(groups.items()):
+                unexpected = sorted(set(dep_map) - expected_deps)
+                for dep_id in unexpected:
+                    if pkg_id != "Tsheet.Xlsx" and any(
+                        dep_id.lower() == forbidden.lower()
+                        for forbidden in FORBIDDEN_ON_CORE_PACKAGES
+                    ):
+                        errors.append(
+                            f"{pkg_id} ({tfm}): forbidden dependency {dep_id!r} present"
+                        )
+                    else:
+                        errors.append(
+                            f"{pkg_id} ({tfm}): unexpected dependency {dep_id!r} present "
+                            f"(allowed: {sorted(expected_deps)})"
+                        )
 
             dep_desc = (
                 ", ".join(

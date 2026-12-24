@@ -29,7 +29,7 @@ internal static class VersionInfo
 
     /// <summary>The release version (the part of the informational version before '+'):
     /// a release build gets it from its tag through <c>tools/build-dist.sh</c>; any other build
-    /// says <c>0.0.0-dev</c> (Tsheet.Cli.csproj), never something that looks like a release.</summary>
+    /// says <c>0.1.0-dev</c> (src/Directory.Build.props), never something that looks like a release.</summary>
     public static string Version() => VersionFrom(typeof(VersionInfo).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 

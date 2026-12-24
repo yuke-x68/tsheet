@@ -12,7 +12,7 @@
 #   ./tools/build-dist.sh unity        # just the Unity DLLs
 #   ./tools/build-dist.sh nuget        # just the NuGet packages (Tsheet.Formula/Core/Binding/Xlsx)
 #   TSHEET_VERSION=0.2.0 ./tools/build-dist.sh   # a release build: `tsheet --version` says 0.2.0
-#                                                # (without it: CLI says 0.0.0-dev, libraries say 0.1.0-dev)
+#                                                # (without it: 0.1.0-dev -- see src/Directory.Build.props)
 #
 # Output: dist/tsheet-<rid>[.exe], dist/unity/{Tsheet.Core.dll,Tsheet.Formula.dll,Tsheet.Binding.dll,README.txt},
 # dist/nuget/Tsheet.{Formula,Core,Binding,Xlsx}.<version>.nupkg
@@ -122,7 +122,13 @@ EOF
     if [ -n "${TSHEET_VERSION:-}" ]; then revision_prop+=(-p:Version="$TSHEET_VERSION"); fi
     rm -rf dist/nuget
     mkdir -p dist/nuget
-    dotnet pack Tsheet.slnx -c Release "${revision_prop[@]}" -o dist/nuget --nologo -v q > /dev/null
+    pack_log="$(mktemp)"
+    if ! dotnet pack Tsheet.slnx -c Release "${revision_prop[@]}" -o dist/nuget --nologo -v q > "$pack_log" 2>&1; then
+      cat "$pack_log" >&2
+      rm -f "$pack_log"
+      exit 1
+    fi
+    rm -f "$pack_log"
     python3 tools/check-nupkg.py dist/nuget --version "$nuget_version"
     for pkg in dist/nuget/*.nupkg; do
       printf '%s  %s\n' "$(du -h "$pkg" | cut -f1)" "$pkg"
