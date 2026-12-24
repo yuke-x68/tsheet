@@ -74,6 +74,18 @@ public static class FormulaEvaluator
                         continue;
                     }
 
+                    if (col.Type.Kind == ColumnTypeKind.Date)
+                    {
+                        if (!TryFormatDateValue(cell, out string formattedDate))
+                        {
+                            errors.Add(new TsheetError(sheet.Name, null, rowKeyDisplay, col.Name, TsheetErrorKind.Evaluation,
+                                $"Formula cell does not evaluate to a valid date ({cell.Value.Type}: {cell.Value})."));
+                            continue;
+                        }
+                        values[col.Name] = formattedDate;
+                        continue;
+                    }
+
                     values[col.Name] = FormatValue(cell, col.Type);
                 }
 
@@ -85,6 +97,39 @@ public static class FormulaEvaluator
         }
 
         return new EvaluationResult(errors, sheets);
+    }
+
+    private static bool TryFormatDateValue(IXLCell cell, out string formatted)
+    {
+        XLCellValue value = cell.Value;
+        if (value.IsDateTime)
+        {
+            formatted = DateOnly.FromDateTime(value.GetDateTime()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        // ClosedXML's RecalculateAllFormulas returns Excel serial numbers (XLDataType.Number)
+        // for date formulas such as DATE(...) and DATEVALUE(...), even when the cell carries a
+        // date display format.
+        if (value.IsNumber)
+        {
+            double serial = value.GetNumber();
+            if (!double.IsNaN(serial) && !double.IsInfinity(serial))
+            {
+                try
+                {
+                    formatted = DateOnly.FromDateTime(DateTime.FromOADate(serial)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    return true;
+                }
+                catch (ArgumentException)
+                {
+                    // Out of DateTime.FromOADate range; report as an evaluation error.
+                }
+            }
+        }
+
+        formatted = string.Empty;
+        return false;
     }
 
     private static string FormatValue(IXLCell cell, ColumnType type) => type.Kind switch
