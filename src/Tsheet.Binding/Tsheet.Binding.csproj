@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <Description>Attribute- and reflection-based schema validation and typed row binding over Tsheet.Core.</Description>
   </PropertyGroup>
 
   <ItemGroup>

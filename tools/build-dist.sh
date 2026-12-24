@@ -7,13 +7,15 @@
 # there is nothing to install on the machine it is copied to and nothing else to copy alongside it.
 # That is deliberate -- these are placed by hand, so "which files do I copy?" must have one answer.
 #
-#   ./tools/build-dist.sh              # every CLI platform (win-x64, linux-x64, osx-arm64), plus unity
+#   ./tools/build-dist.sh              # every CLI platform (win-x64, linux-x64, osx-arm64), unity, and nuget
 #   ./tools/build-dist.sh win-x64      # just one
 #   ./tools/build-dist.sh unity        # just the Unity DLLs
+#   ./tools/build-dist.sh nuget        # just the NuGet packages (Tsheet.Formula/Core/Binding/Xlsx)
 #   TSHEET_VERSION=0.2.0 ./tools/build-dist.sh   # a release build: `tsheet --version` says 0.2.0
-#                                                # (without it: 0.0.0-dev -- see Tsheet.Cli.csproj)
+#                                                # (without it: CLI says 0.0.0-dev, libraries say 0.1.0-dev)
 #
-# Output: dist/tsheet-<rid>[.exe], dist/unity/{Tsheet.Core.dll,Tsheet.Formula.dll,Tsheet.Binding.dll,README.txt}
+# Output: dist/tsheet-<rid>[.exe], dist/unity/{Tsheet.Core.dll,Tsheet.Formula.dll,Tsheet.Binding.dll,README.txt},
+# dist/nuget/Tsheet.{Formula,Core,Binding,Xlsx}.<version>.nupkg
 # On win-x64, also: dist/tsheetw-win-x64.exe (task026, D28 item 2 -- the GUI build, WinExe, no
 # console window; win-x64 only, since MessageBoxW is a Windows API -- linux-x64's own output does
 # not grow), dist/register-c7.cmd, dist/unregister-c7.cmd.
@@ -26,7 +28,7 @@ targets=("$@")
 # ★ osx-arm64 (依頼 2026-09-24、Intel Mac は不要): Apple Silicon の Mac 用。Linux の上で発行でき、
 # ★ SDK が ad-hoc 署名(LC_CODE_SIGNATURE)まで付ける(実測)—— Apple Silicon は署名の無い実行ファイルを
 # 起動しない。★ Mac の実機では確かめていない(こちらに Mac が無い)。
-if [ ${#targets[@]} -eq 0 ]; then targets=(win-x64 linux-x64 osx-arm64 unity); fi
+if [ ${#targets[@]} -eq 0 ]; then targets=(win-x64 linux-x64 osx-arm64 unity nuget); fi
 
 # `tsheet --version` (task015 C1/C2) reports this commit. Measured 2026-09-21: the .NET 10 SDK
 # already auto-populates SourceRevisionId (and so the commit) by running git itself when the
@@ -107,6 +109,24 @@ a game build, so there is no AOT target to verify. Nothing here was written to a
 player build, that is an unmeasured question, not a settled one.
 EOF
     printf 'wrote dist/unity/README.txt\n'
+    continue
+  fi
+
+  if [ "$target" = "nuget" ]; then
+    # Pack through the full solution so every ProjectReference and PackageReference is resolved
+    # into each .nuspec (an isolated single-project or --no-build pack can omit dependency groups).
+    # dist/nuget is recreated on every run; do not point a consumer's live local feed directly at it.
+    nuget_version="${TSHEET_VERSION:-0.1.0-dev}"
+    revision_prop=()
+    if [ -n "$revision" ]; then revision_prop=(-p:SourceRevisionId="$revision"); fi
+    if [ -n "${TSHEET_VERSION:-}" ]; then revision_prop+=(-p:Version="$TSHEET_VERSION"); fi
+    rm -rf dist/nuget
+    mkdir -p dist/nuget
+    dotnet pack Tsheet.slnx -c Release "${revision_prop[@]}" -o dist/nuget --nologo -v q > /dev/null
+    python3 tools/check-nupkg.py dist/nuget --version "$nuget_version"
+    for pkg in dist/nuget/*.nupkg; do
+      printf '%s  %s\n' "$(du -h "$pkg" | cut -f1)" "$pkg"
+    done
     continue
   fi
 

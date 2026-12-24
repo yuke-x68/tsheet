@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Description>Excel (.xlsx) generation, import, round-trip absorb, and formula evaluation for C7 tables.</Description>
   </PropertyGroup>
 
   <ItemGroup>

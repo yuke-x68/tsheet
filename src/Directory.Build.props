@@ -1,0 +1,20 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- A build that was not made from a release tag says so (tools/build-dist.sh passes
+         -p:Version from TSHEET_VERSION for a release). Tsheet.Cli pins its own 0.0.0-dev. -->
+    <Version>0.1.0-dev</Version>
+    <Authors>Yusuke Hiromatsu</Authors>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/yuke-x68/tsheet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/yuke-x68/tsheet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>tsheet;c7;table;text;gamedev</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Apache-2.0 requires carrying NOTICE alongside distributed artifacts. -->
+    <None Include="$(MSBuildThisFileDirectory)..\NOTICE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>

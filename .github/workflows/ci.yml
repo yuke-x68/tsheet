@@ -21,3 +21,5 @@ jobs:
       - run: dotnet test Tsheet.slnx --nologo
       - name: plugin manifests and skill example
         run: tools/install-skill.sh
+      - name: nuget packages
+        run: tools/build-dist.sh nuget
